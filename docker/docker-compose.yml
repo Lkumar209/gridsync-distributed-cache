@@ -1,0 +1,138 @@
+version: "3.9"
+
+# 8-node GridSync cluster + local DynamoDB + Redis (for benchmarking baseline)
+#
+# Each gridsync node exposes:
+#   client_port = 7000 + N
+#   peer_port   = 7010 + N
+#
+# Access the cluster via the first node: localhost:7000
+
+services:
+  dynamodb-local:
+    image: amazon/dynamodb-local:latest
+    command: ["-jar", "DynamoDBLocal.jar", "-sharedDb", "-inMemory"]
+    ports:
+      - "8000:8000"
+    healthcheck:
+      test: ["CMD-SHELL", "curl -s http://localhost:8000/shell || exit 1"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+    command: redis-server --save "" --appendonly no
+
+  # Generate a shared peer list env var for all nodes
+  node0: &node
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+    environment:
+      GRIDSYNC_NODE_ID: node0
+      GRIDSYNC_HOST: "0.0.0.0"
+      GRIDSYNC_CLIENT_PORT: "7000"
+      GRIDSYNC_PEER_PORT: "7010"
+      GRIDSYNC_PEERS: "node1:7011,node2:7012,node3:7013,node4:7014,node5:7015,node6:7016,node7:7017"
+      GRIDSYNC_DYNAMO_ENDPOINT: "http://dynamodb-local:8000"
+      GRIDSYNC_CACHE_CAPACITY: "500000"
+      LOG_LEVEL: INFO
+    ports:
+      - "7000:7000"
+    depends_on:
+      dynamodb-local:
+        condition: service_healthy
+
+  node1:
+    <<: *node
+    environment:
+      GRIDSYNC_NODE_ID: node1
+      GRIDSYNC_HOST: "0.0.0.0"
+      GRIDSYNC_CLIENT_PORT: "7001"
+      GRIDSYNC_PEER_PORT: "7011"
+      GRIDSYNC_PEERS: "node0:7010,node2:7012,node3:7013,node4:7014,node5:7015,node6:7016,node7:7017"
+      GRIDSYNC_DYNAMO_ENDPOINT: "http://dynamodb-local:8000"
+      GRIDSYNC_CACHE_CAPACITY: "500000"
+    ports:
+      - "7001:7001"
+
+  node2:
+    <<: *node
+    environment:
+      GRIDSYNC_NODE_ID: node2
+      GRIDSYNC_HOST: "0.0.0.0"
+      GRIDSYNC_CLIENT_PORT: "7002"
+      GRIDSYNC_PEER_PORT: "7012"
+      GRIDSYNC_PEERS: "node0:7010,node1:7011,node3:7013,node4:7014,node5:7015,node6:7016,node7:7017"
+      GRIDSYNC_DYNAMO_ENDPOINT: "http://dynamodb-local:8000"
+      GRIDSYNC_CACHE_CAPACITY: "500000"
+    ports:
+      - "7002:7002"
+
+  node3:
+    <<: *node
+    environment:
+      GRIDSYNC_NODE_ID: node3
+      GRIDSYNC_HOST: "0.0.0.0"
+      GRIDSYNC_CLIENT_PORT: "7003"
+      GRIDSYNC_PEER_PORT: "7013"
+      GRIDSYNC_PEERS: "node0:7010,node1:7011,node2:7012,node4:7014,node5:7015,node6:7016,node7:7017"
+      GRIDSYNC_DYNAMO_ENDPOINT: "http://dynamodb-local:8000"
+      GRIDSYNC_CACHE_CAPACITY: "500000"
+    ports:
+      - "7003:7003"
+
+  node4:
+    <<: *node
+    environment:
+      GRIDSYNC_NODE_ID: node4
+      GRIDSYNC_HOST: "0.0.0.0"
+      GRIDSYNC_CLIENT_PORT: "7004"
+      GRIDSYNC_PEER_PORT: "7014"
+      GRIDSYNC_PEERS: "node0:7010,node1:7011,node2:7012,node3:7013,node5:7015,node6:7016,node7:7017"
+      GRIDSYNC_DYNAMO_ENDPOINT: "http://dynamodb-local:8000"
+      GRIDSYNC_CACHE_CAPACITY: "500000"
+    ports:
+      - "7004:7004"
+
+  node5:
+    <<: *node
+    environment:
+      GRIDSYNC_NODE_ID: node5
+      GRIDSYNC_HOST: "0.0.0.0"
+      GRIDSYNC_CLIENT_PORT: "7005"
+      GRIDSYNC_PEER_PORT: "7015"
+      GRIDSYNC_PEERS: "node0:7010,node1:7011,node2:7012,node3:7013,node4:7014,node6:7016,node7:7017"
+      GRIDSYNC_DYNAMO_ENDPOINT: "http://dynamodb-local:8000"
+      GRIDSYNC_CACHE_CAPACITY: "500000"
+    ports:
+      - "7005:7005"
+
+  node6:
+    <<: *node
+    environment:
+      GRIDSYNC_NODE_ID: node6
+      GRIDSYNC_HOST: "0.0.0.0"
+      GRIDSYNC_CLIENT_PORT: "7006"
+      GRIDSYNC_PEER_PORT: "7016"
+      GRIDSYNC_PEERS: "node0:7010,node1:7011,node2:7012,node3:7013,node4:7014,node5:7015,node7:7017"
+      GRIDSYNC_DYNAMO_ENDPOINT: "http://dynamodb-local:8000"
+      GRIDSYNC_CACHE_CAPACITY: "500000"
+    ports:
+      - "7006:7006"
+
+  node7:
+    <<: *node
+    environment:
+      GRIDSYNC_NODE_ID: node7
+      GRIDSYNC_HOST: "0.0.0.0"
+      GRIDSYNC_CLIENT_PORT: "7007"
+      GRIDSYNC_PEER_PORT: "7017"
+      GRIDSYNC_PEERS: "node0:7010,node1:7011,node2:7012,node3:7013,node4:7014,node5:7015,node6:7016"
+      GRIDSYNC_DYNAMO_ENDPOINT: "http://dynamodb-local:8000"
+      GRIDSYNC_CACHE_CAPACITY: "500000"
+    ports:
+      - "7007:7007"
