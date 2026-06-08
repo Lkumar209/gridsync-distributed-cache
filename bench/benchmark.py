@@ -43,11 +43,15 @@ class ZipfianGenerator:
 # Benchmark runners
 # ---------------------------------------------------------------------------
 
-async def run_gridsync(nodes: List[dict], requests: int, skewed: bool) -> List[float]:
+async def run_gridsync(nodes: List[dict], requests: int, skewed: bool, warmup: int = 0) -> List[float]:
     from gridsync.network.cluster_client import ClusterClient
 
     client = ClusterClient(nodes)
     await client.connect()
+    for i in range(warmup):
+        key = gen.next_key() if gen else f"key:{random.randint(0, 9999):06d}"
+        await client.get(key)
+
 
     value = b"x" * 128
     gen = ZipfianGenerator(1000) if skewed else None
@@ -65,10 +69,14 @@ async def run_gridsync(nodes: List[dict], requests: int, skewed: bool) -> List[f
     return latencies
 
 
-async def run_redis(host: str, port: int, requests: int, skewed: bool) -> List[float]:
+async def run_redis(host: str, port: int, requests: int, skewed: bool, warmup: int = 0) -> List[float]:
     import redis.asyncio as aioredis
 
     r = aioredis.Redis(host=host, port=port, decode_responses=False)
+    for i in range(warmup):
+        key = gen.next_key() if gen else f"key:{random.randint(0, 9999):06d}"
+        await r.get(key)
+
     value = b"x" * 128
     gen = ZipfianGenerator(1000) if skewed else None
     latencies = []
@@ -122,11 +130,18 @@ async def main() -> None:
         "--gridsync-nodes",
         default="localhost:7000,localhost:7001,localhost:7002",
         help="Comma-separated host:port list",
+        
     )
+    parser.add_argument("--warmup", type=int, default=1000, help="Requests to run before recording latencies")
+
     args = parser.parse_args()
+    lats = await run_gridsync(nodes, args.requests, args.skew, args.warmup)
+
 
     workload = "Zipfian (skewed)" if args.skew else "Uniform random"
     print(f"Workload: {workload}  |  Requests: {args.requests:,}")
+
+    lats = await run_redis(args.redis_host, args.redis_port, args.requests, args.skew, args.warmup)
 
     if args.mode in ("gridsync", "both"):
         nodes = []
