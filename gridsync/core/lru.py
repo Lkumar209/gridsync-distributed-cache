@@ -136,6 +136,7 @@ class SegmentedLRU:
         return {
             "capacity": self.capacity,
             "size": self.size,
+            "byte_size": sum(e.size for e in self._protected.values()) + sum(e.size for e in self._probation.values()),
             "protected": len(self._protected),
             "probation": len(self._probation),
             "hits": self._hits,
@@ -143,6 +144,7 @@ class SegmentedLRU:
             "hit_rate": self._hits / total if total else 0.0,
             "evictions": self._evictions,
         }
+
 
     # ------------------------------------------------------------------
     # Internal helpers
