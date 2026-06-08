@@ -104,6 +104,14 @@ class SegmentedLRU:
             del self._probation[key]
             return True
         return False
+    
+    def get_many(self, keys: list[str]) -> dict[str, CacheEntry]:
+        return {k: entry for k in keys if (entry := self.get(k)) is not None}
+
+    def put_many(self, items: dict[str, bytes], ttl_seconds: float = 0) -> None:
+        for key, value in items.items():
+            self.put(key, value, ttl_seconds)
+
 
     def clear(self) -> None:
         self._protected.clear()
