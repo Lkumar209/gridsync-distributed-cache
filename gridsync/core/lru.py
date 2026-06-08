@@ -126,6 +126,9 @@ class SegmentedLRU:
     @property
     def size(self) -> int:
         return len(self._protected) + len(self._probation)
+    @property
+    def __len__(self) -> int:
+        return self.size
 
     @property
     def stats(self) -> dict:
